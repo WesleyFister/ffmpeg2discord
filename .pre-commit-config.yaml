@@ -25,7 +25,7 @@ repos:
     rev: v0.11.0.1
     hooks:
       - id: shellcheck
-        args: [--severity=info]
+        args: [--severity=info, --external-sources]
         stages: [pre-commit, manual]
 
   - repo: https://github.com/rbubley/mirrors-prettier

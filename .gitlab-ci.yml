@@ -26,7 +26,6 @@ build_image_lint:
     STORAGE_DRIVER: vfs
     BUILDAH_ISOLATION: chroot
     GIT_SUBMODULE_STRATEGY: none
-    GIT_SPARSE_CHECKOUT: ".devops"
   script:
     - buildah login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
 
@@ -58,7 +57,30 @@ build_image_app:
     changes:
       - .devops/Dockerfile.package
       - scripts/build-deps.sh
+      - scripts/deps-common.sh
       - requirements.txt
+
+# Build the Wine image used to cross-build the Windows .exe on Linux.
+build_image_wine:
+  stage: build_image
+  tags:
+    - shared
+  timeout: 90m
+  image: quay.io/buildah/stable:v1.43.1
+  variables:
+    STORAGE_DRIVER: vfs
+    BUILDAH_ISOLATION: chroot
+    GIT_SUBMODULE_STRATEGY: none
+  script:
+    - buildah login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - buildah bud --storage-driver $STORAGE_DRIVER -f .devops/Dockerfile.wine -t $CI_REGISTRY_IMAGE/wine:latest -t $CI_REGISTRY_IMAGE/wine:$CI_COMMIT_SHORT_SHA .
+    - buildah push --storage-driver $STORAGE_DRIVER $CI_REGISTRY_IMAGE/wine:$CI_COMMIT_SHORT_SHA
+    - buildah push --storage-driver $STORAGE_DRIVER $CI_REGISTRY_IMAGE/wine:latest
+  only:
+    changes:
+      - .devops/Dockerfile.wine
+      - scripts/build-deps-windows.sh
+      - scripts/deps-common.sh
 
 lint-secrets:
   stage: lint
@@ -91,3 +113,20 @@ package-appimage:
   artifacts:
     paths:
       - "*.AppImage"
+
+# Cross-build the Windows .exe on Linux using the Wine image. PyInstaller cannot
+# cross-compile, so the build runs a real Windows Python + PyInstaller under
+# Wine; Xvfb provides the virtual display Wine expects.
+package-windows:
+  stage: package
+  tags:
+    - shared
+  image: $CI_REGISTRY_IMAGE/wine:latest
+  script:
+    # pwsh needs ICU; the slim image lacks it, so run in invariant globalization
+    # mode (our build script uses no culture-specific logic).
+    - export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
+    - xvfb-run -a pwsh -NoProfile -File scripts/build-windows.ps1
+  artifacts:
+    paths:
+      - "FFmpeg2Discord-x86_64-*/"

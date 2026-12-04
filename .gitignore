@@ -9,3 +9,8 @@ build/
 dist/
 *.spec
 *.AppImage
+
+# Produced by scripts/build-windows.ps1
+FFmpeg2Discord-x86_64-*/
+*.exe
+*.dll

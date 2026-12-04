@@ -1,0 +1,121 @@
+# Self-contained image to build the Windows FFmpeg2Discord.exe on Linux using Wine.
+#
+# Multi-stage so the published image stays small: the "builder" stage carries the
+# whole cross toolchain + Wine + a Windows Python and cross-compiles the tools;
+# the "runtime" stage keeps only what CI needs to run build-windows.ps1 (Wine, the
+# Windows Python prefix, PowerShell, Xvfb and the prebuilt tools). The toolchain,
+# MSYS2, SVT-AV1/FFmpeg sources and build deps never ship.
+FROM debian:trixie-20261123-slim AS base
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Builder: cross-compile the tools and bake a Windows Python into a Wine prefix.
+FROM base AS builder
+
+ARG PYTHON_VERSION=3.11.9
+
+# Enable i386 (wineboot --init needs Wine's WoW64/32-bit layer, syswow64) and
+# install the toolchain. The Windows Python and produced exes are 64-bit, but
+# the prefix bootstrap still pulls in wine32.
+RUN dpkg --add-architecture i386 \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        unzip \
+        zstd \
+        xvfb \
+        xauth \
+        # Cross toolchain + build system for build-deps-windows.sh.
+        # Only the x86-64 mingw toolchain is pulled
+        build-essential \
+        cmake \
+        nasm \
+        pkg-config \
+        git \
+        gcc-mingw-w64-x86-64 \
+        g++-mingw-w64-x86-64 \
+        # Wine: wine64 runs the 64-bit Windows Python;
+        # wine32:i386 provides the WoW64 layer wineboot --init requires.
+        wine \
+        wine64 \
+        wine32:i386 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Image-wide Wine prefix so the Windows Python installed here is reused
+# by every CI run. WINEDEBUG silences the noisy fixme/err chatter.
+ENV WINEPREFIX=/opt/wineprefix
+ENV WINEDEBUG=-all
+
+# Initialise the prefix and install a Windows Python into it. PrependPath=1
+# puts python.exe on the Windows PATH so `wine python.exe` resolves later.
+# Xvfb supplies the virtual display the GUI installer needs.
+RUN xvfb-run -a wineboot --init \
+    && curl -fsSL -o /tmp/python-installer.exe \
+        "https://www.python.org/ftp/python/${PYTHON_VERSION}/python-${PYTHON_VERSION}-amd64.exe" \
+    && xvfb-run -a wine /tmp/python-installer.exe /quiet \
+        InstallAllUsers=0 \
+        PrependPath=1 \
+        Include_test=0 \
+        Include_launcher=0 \
+    && rm /tmp/python-installer.exe \
+    && xvfb-run -a wine python.exe --version
+
+# Cross-compile ffmpeg.exe, ffprobe.exe and jpegoptim.exe into the image. The
+# Windows build script reuses the same encoder/muxer set as the Linux one, and
+# this is the slow step (SVT-AV1 + FFmpeg from source under the mingw toolchain).
+COPY scripts/deps-common.sh /usr/local/bin/deps-common.sh
+COPY scripts/build-deps-windows.sh /usr/local/bin/build-deps-windows.sh
+RUN bash /usr/local/bin/build-deps-windows.sh /opt/ffmpeg2discord/tools
+
+# Trim the Wine prefix before it is copied into the runtime stage: drop the per-user
+# temp dirs, the Windows Python/pip caches and the leftover installer droppings.
+RUN rm -rf /opt/wineprefix/drive_c/users/*/Temp/* \
+        /opt/wineprefix/drive_c/users/*/AppData/Local/Temp/* \
+        /opt/wineprefix/drive_c/users/*/AppData/Local/pip/cache/* \
+        /opt/wineprefix/drive_c/windows/temp/* \
+    || true
+
+# Runtime: the smallest image that can still run scripts/build-windows.ps1 in CI.
+# build-windows.ps1 only needs Wine + a Windows Python + PowerShell + Xvfb + the
+# prebuilt tools; it does not compile anything, so the toolchain is left behind.
+FROM base AS runtime
+
+ARG POWERSHELL_VERSION=7.4.6
+
+# The Wine prefix is copied in already initialised from the builder, so the
+# runtime stage does not need i386/wine32: build-windows.ps1 only launches the
+# 64-bit python.exe / ffmpeg.exe, which wine64 runs on its own.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        xvfb \
+        xauth \
+        wine \
+        wine64 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install PowerShell Core (pwsh) from the official tarball.
+RUN curl -fsSL -o /tmp/pwsh.tar.gz \
+        "https://github.com/PowerShell/PowerShell/releases/download/v${POWERSHELL_VERSION}/powershell-${POWERSHELL_VERSION}-linux-x64.tar.gz" \
+    && mkdir -p /opt/microsoft/powershell/7 \
+    && tar zxf /tmp/pwsh.tar.gz -C /opt/microsoft/powershell/7 \
+    && chmod +x /opt/microsoft/powershell/7/pwsh \
+    && ln -s /opt/microsoft/powershell/7/pwsh /usr/bin/pwsh \
+    && rm /tmp/pwsh.tar.gz
+
+# Reuse the same fixed prefix path so the copied Windows Python resolves.
+ENV WINEPREFIX=/opt/wineprefix
+ENV WINEDEBUG=-all
+
+# Bring over just the Wine prefix (Windows Python) and the cross-built tools.
+COPY --from=builder /opt/wineprefix /opt/wineprefix
+COPY --from=builder /opt/ffmpeg2discord/tools /opt/ffmpeg2discord/tools
+
+# build-windows.ps1 bundles the tools from here into the onefile exe.
+ENV FFMPEG2DISCORD_TOOLS=/opt/ffmpeg2discord/tools
+
+# Default to a shell; the CI job overrides this with the build command.
+CMD ["/bin/bash"]
