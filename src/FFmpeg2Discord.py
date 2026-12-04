@@ -139,6 +139,9 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
 
     # Check that the program is in the "tools" directory or installed on the system's path.
     def checkForTools(self, tool):
+        # On Windows the bundled executables carry an .exe suffix.
+        tool = tool + ".exe" if os.name == "nt" else tool
+
         # Check PyInstaller internal temporary directory
         if hasattr(sys, "_MEIPASS"):
             internal_path = os.path.join(sys._MEIPASS, "tools", tool)
@@ -154,12 +157,12 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
 
         try:
             subprocess.check_call(
-                ["./tools/" + tool, "--help"],
+                [os.path.join("tools", tool), "--help"],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 **utils.createNoWindow(),
             )
-            return "./tools/" + tool
+            return os.path.join("tools", tool)
 
         except FileNotFoundError:
             try:

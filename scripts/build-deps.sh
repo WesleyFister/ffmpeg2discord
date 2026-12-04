@@ -3,61 +3,13 @@
 set -eu
 export GIT_TERMINAL_PROMPT=0
 
-# Exact feature set the app needs (must match src/encoder.py).
-# verify_ffmpeg fails the build if the finished ffmpeg can't provide any of it.
-REQUIRED_ENCODERS="libx264 libvpx-vp9 libsvtav1 libopus aac mjpeg libwebp libwebp_anim"
-REQUIRED_MUXERS="mp4 matroska webm ogg webp image2 image2pipe"
+# Shared feature set + verification logic (REQUIRED_*, verify_ffmpeg, dirs).
+SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
+# shellcheck source=scripts/deps-common.sh
+source "$SCRIPT_DIR/deps-common.sh"
 
-# "libvpx-vp9 libwebp_anim" -> "libvpx_vp9,libwebp_anim": the comma/underscore
-# list form ./configure's --enable-encoder/--enable-muxer expect.
-configure_list() {
-    printf '%s' "$1" | tr ' -' ',_'
-}
-
-FFMPEG_BIN=""
-FFMPEG_LIBDIR=""
-missing=""
-
-# Note every name from the list in "${@:2}" that `ffmpeg $flag` doesn't offer.
-check_available() {
-    local flag=$1
-    local name
-    local list
-
-    list=$(LD_LIBRARY_PATH="$FFMPEG_LIBDIR" \
-        "$FFMPEG_BIN" -hide_banner "$flag" |
-        awk '{print $2}')
-
-    if [ -z "$list" ]; then
-        echo "ERROR: '$FFMPEG_BIN $flag' produced no output, so the check cannot run." >&2
-        echo "$FFMPEG_BIN cannot load its libraries from $FFMPEG_LIBDIR." >&2
-        exit 1
-    fi
-
-    for name in "${@:2}"; do
-        if ! printf '%s\n' "$list" | grep -qw -- "$name"; then
-            missing="$missing $name"
-        fi
-    done
-}
-
-# Run the availability checks against the ffmpeg at $1 (libs loaded from $2) and exit nonzero if anything required is missing.
-verify_ffmpeg() {
-    FFMPEG_BIN=$1
-    FFMPEG_LIBDIR=$2
-    missing=""
-
-    # shellcheck disable=SC2086
-    check_available -encoders $REQUIRED_ENCODERS
-    # shellcheck disable=SC2086
-    check_available -muxers $REQUIRED_MUXERS
-
-    if [ -n "$missing" ]; then
-        echo "ERROR: $FFMPEG_BIN is missing:$missing" >&2
-        echo "Compare REQUIRED_ENCODERS/REQUIRED_MUXERS in this file with src/encoder.py." >&2
-        exit 1
-    fi
-}
+# Native build: run ffmpeg directly (no Wine), libs from FFMPEG_LIBDIR.
+FFMPEG_PROBE=()
 
 # --check mode: verify an already-built ffmpeg (e.g. the bundled one from
 # build-appimage.sh) instead of building anything.
@@ -71,16 +23,7 @@ if [ "${1:-}" = "--check" ]; then
     exit 0
 fi
 
-TOOLS_DIR="${1:-$PWD/tools}"
-mkdir -p "$TOOLS_DIR"
-TOOLS_DIR="$(cd "$TOOLS_DIR" && pwd)"
-
-DEPS_PREFIX="$TOOLS_DIR/deps"
-
-WORK_DIR="$(mktemp -d)"
-trap 'rm -rf "$WORK_DIR"' EXIT
-
-export PKG_CONFIG_PATH="$DEPS_PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+deps_init_dirs "${1:-$PWD/tools}"
 
 # Built first so its headers/pkgconfig files are in place for FFmpeg's configure.
 echo "Compiling SVT-AV1 from source..."

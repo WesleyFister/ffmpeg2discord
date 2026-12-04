@@ -53,6 +53,7 @@ RUN curl -sfL -o appimagetool https://github.com/AppImage/appimagetool/releases/
     && rm appimagetool
 
 # Compile ffmpeg/ffprobe and SVT-AV1 into the image.
+COPY scripts/deps-common.sh /usr/local/bin/deps-common.sh
 COPY scripts/build-deps.sh /usr/local/bin/build-deps.sh
 RUN bash /usr/local/bin/build-deps.sh /opt/ffmpeg2discord/tools
 
