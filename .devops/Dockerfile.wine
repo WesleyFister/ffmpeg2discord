@@ -8,36 +8,50 @@
 FROM debian:trixie-20261123-slim AS base
 ENV DEBIAN_FRONTEND=noninteractive
 
+# Shared Wine runtime base: the heavy Wine/Mesa/GStreamer/font stack that both
+# the builder and the runtime stage need to *run* Windows binaries. Deriving
+# both stages from this single image installs. The 32-bit WoW64
+# layer (wine32:i386) is added only in the builder, where wineboot --init needs
+# it; the runtime stays 64-bit-only.
+FROM base AS wine-base
+
+RUN apt-get -o Acquire::Retries=3 update \
+    && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        xvfb \
+        xauth \
+        wine \
+        wine64 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
 # Builder: cross-compile the tools and bake a Windows Python into a Wine prefix.
-FROM base AS builder
+FROM wine-base AS builder
 
 ARG PYTHON_VERSION=3.11.9
 
 # Enable i386 (wineboot --init needs Wine's WoW64/32-bit layer, syswow64) and
-# install the toolchain. The Windows Python and produced exes are 64-bit, but
-# the prefix bootstrap still pulls in wine32.
+# add the cross toolchain. Everything is cross-compiled with the mingw
+# toolchain, so no native gcc/g++/cpp is needed -- only `make` (cmake's default
+# generator) drives the SVT-AV1 + FFmpeg builds. This trims the old
+# build-essential/gcc-14 payload.
 RUN dpkg --add-architecture i386 \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
-        ca-certificates \
-        curl \
         unzip \
         zstd \
-        xvfb \
-        xauth \
-        # Cross toolchain + build system for build-deps-windows.sh.
-        # Only the x86-64 mingw toolchain is pulled
-        build-essential \
+        # Build system for build-deps-windows.sh (native make only).
+        make \
         cmake \
         nasm \
         pkg-config \
         git \
+        # Only the x86-64 mingw toolchain is pulled.
         gcc-mingw-w64-x86-64 \
         g++-mingw-w64-x86-64 \
-        # Wine: wine64 runs the 64-bit Windows Python;
-        # wine32:i386 provides the WoW64 layer wineboot --init requires.
-        wine \
-        wine64 \
+        # wine32:i386 provides the WoW64 layer wineboot --init requires
+        # (wine/wine64 already come from wine-base).
         wine32:i386 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
@@ -79,23 +93,10 @@ RUN rm -rf /opt/wineprefix/drive_c/users/*/Temp/* \
 # Runtime: the smallest image that can still run scripts/build-windows.ps1 in CI.
 # build-windows.ps1 only needs Wine + a Windows Python + PowerShell + Xvfb + the
 # prebuilt tools; it does not compile anything, so the toolchain is left behind.
-FROM base AS runtime
+# Wine/Xvfb/xauth already come from wine-base, so no apt install is needed here.
+FROM wine-base AS runtime
 
 ARG POWERSHELL_VERSION=7.4.6
-
-# The Wine prefix is copied in already initialised from the builder, so the
-# runtime stage does not need i386/wine32: build-windows.ps1 only launches the
-# 64-bit python.exe / ffmpeg.exe, which wine64 runs on its own.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        ca-certificates \
-        curl \
-        xvfb \
-        xauth \
-        wine \
-        wine64 \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
 
 # Install PowerShell Core (pwsh) from the official tarball.
 RUN curl -fsSL -o /tmp/pwsh.tar.gz \
