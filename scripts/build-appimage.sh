@@ -11,6 +11,11 @@ cd -- "$SCRIPT_DIR/.."
 # Outside CI fall back to the local git SHA so the artifact name is never empty.
 CI_COMMIT_SHORT_SHA="${CI_COMMIT_SHORT_SHA:-$(git rev-parse --short HEAD 2>/dev/null || printf local)}"
 
+# Version used in the artifact filename. CI sets APP_VERSION (e.g. the git tag)
+# for releases; otherwise fall back to the SHA. The value is used verbatim, so a
+# tag like "v1.2.3" keeps its leading "v".
+APP_VERSION="${APP_VERSION:-$CI_COMMIT_SHORT_SHA}"
+
 # Where copy_deps looks for libraries to bundle: build-deps.sh installs the codec libs and ffmpeg's shared objects here.
 DEP_SEARCH_PATHS="$PWD/tools/deps/lib"
 
@@ -198,6 +203,6 @@ chmod +x AppDir/AppRun
 
 # Pack the AppDir; zstd keeps the image small and cheap to decompress at runtime.
 appimagetool --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 19 \
-    AppDir "FFmpeg2Discord-x86_64-$CI_COMMIT_SHORT_SHA.AppImage"
+    AppDir "FFmpeg2Discord-x86_64-$APP_VERSION.AppImage"
 
-echo "AppImage build complete: FFmpeg2Discord-x86_64-$CI_COMMIT_SHORT_SHA.AppImage"
+echo "AppImage build complete: FFmpeg2Discord-x86_64-$APP_VERSION.AppImage"

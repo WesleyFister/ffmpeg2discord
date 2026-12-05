@@ -50,6 +50,10 @@ On Linux, `scripts/build-appimage.sh` produces a self contained AppImage: it com
 
 `scripts/build-deps.sh` can also be run on its own to build just the command line tools into a `tools/` directory, which the program picks up before falling back to your system's PATH.
 
+### Releases
+
+This repository is developed on a private GitLab server so releases are built there and published automatically by its CI to GitHub. The pipeline builds the Linux AppImage and the Windows bundle, uploads both to the project's generic package registry, and creates a GitLab Release for the tag with the downloads attached. The tag's message becomes the release notes (so write them once with `git tag -a v1.2.3 -F release-notes.md`).
+
 ### License
 
 Distributed under the GNU Affero General Public License v3.0. See [LICENSE.md](LICENSE.md) for details.

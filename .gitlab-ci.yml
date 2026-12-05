@@ -1,5 +1,6 @@
 workflow:
   rules:
+    - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
       when: never
@@ -16,6 +17,7 @@ stages:
   - build_image
   - lint
   - package
+  - release
 
 build_image_lint:
   stage: build_image
@@ -107,8 +109,14 @@ package-appimage:
   tags:
     - shared
   image: $CI_REGISTRY_IMAGE/package:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
   script:
-    - chmod +x scripts/build-appimage.sh
+    # Name the artifact after the tag on releases; the script falls back to the
+    # short SHA when APP_VERSION is unset.
+    - export APP_VERSION="${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}"
     - ./scripts/build-appimage.sh
   artifacts:
     paths:
@@ -122,11 +130,31 @@ package-windows:
   tags:
     - shared
   image: $CI_REGISTRY_IMAGE/wine:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
   script:
     # pwsh needs ICU; the slim image lacks it, so run in invariant globalization
     # mode (our build script uses no culture-specific logic).
     - export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
-    - xvfb-run -a pwsh -NoProfile -File scripts/build-windows.ps1
+
+    # Name the bundle after the tag on releases.
+    - export APP_VERSION="${CI_COMMIT_TAG:-$CI_COMMIT_SHORT_SHA}"
+    - xvfb-run -a pwsh -NoProfile -File scripts/build-windows.ps1 -OutputName "FFmpeg2Discord-x86_64-$APP_VERSION"
   artifacts:
     paths:
       - "FFmpeg2Discord-x86_64-*/"
+
+# Publish the build artifacts to the package registry and create the GitLab and
+# GitHub Releases for the tag. Uses the Releases API with the CI job token, so no
+# extra release-cli image is required.
+release:
+  stage: release
+  tags:
+    - shared
+  image: $CI_REGISTRY_IMAGE/package:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - python3 scripts/release.py
