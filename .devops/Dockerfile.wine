@@ -32,16 +32,18 @@ FROM wine-base AS builder
 ARG PYTHON_VERSION=3.11.9
 
 # Enable i386 (wineboot --init needs Wine's WoW64/32-bit layer, syswow64) and
-# add the cross toolchain. Everything is cross-compiled with the mingw
-# toolchain, so no native gcc/g++/cpp is needed -- only `make` (cmake's default
-# generator) drives the SVT-AV1 + FFmpeg builds. This trims the old
-# build-essential/gcc-14 payload.
+# add the cross toolchain. The SVT-AV1 + FFmpeg sources are cross-compiled with
+# the mingw toolchain, but FFmpeg's ./configure still runs *host* compiler checks
+# (check_host_cflags_cc) with native gcc, so a native gcc/g++ is required too.
+# `make` (cmake's default generator) drives the builds.
 RUN dpkg --add-architecture i386 \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
         unzip \
         zstd \
-        # Build system for build-deps-windows.sh (native make only).
+        # Native host compiler (FFmpeg configure host checks) + build system.
+        gcc \
+        g++ \
         make \
         cmake \
         nasm \

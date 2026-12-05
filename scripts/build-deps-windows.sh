@@ -174,7 +174,10 @@ if ! ./configure \
     --enable-muxer="$(configure_list "$REQUIRED_MUXERS")" \
     --disable-ffplay \
     --disable-debug \
-    --disable-doc; then
+    --disable-doc \
+    --disable-network \
+    --disable-avdevice \
+    --disable-hwaccels; then
     echo "ERROR: FFmpeg configure failed. Last config.log entries:" >&2
     tail -n 80 ffbuild/config.log 1>&2 || true
     exit 1
