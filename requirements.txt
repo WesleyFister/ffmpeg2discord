@@ -1,3 +1,3 @@
-PyQt6==6.11.0
+PyQt6==6.9.1
 ffmpeg-progress-yield==1.1.3
 pyinstaller==6.22.3
