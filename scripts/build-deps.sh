@@ -64,7 +64,10 @@ cd "$WORK_DIR/ffmpeg_src"
     --disable-muxers \
     --enable-muxer="$(configure_list "$REQUIRED_MUXERS")" \
     --disable-debug \
-    --disable-doc
+    --disable-doc \
+    --disable-network \
+    --disable-avdevice \
+    --disable-hwaccels
 make -j"$(nproc)"
 make install
 
