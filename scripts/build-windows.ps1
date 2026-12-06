@@ -86,52 +86,6 @@ function Invoke-Python {
     }
 }
 
-# Ensure the ICU runtime is available for PyQt6.
-#
-# PyQt6-Qt6 6.8+ ships Qt6Core.dll built *with* ICU, but the wheel no longer
-# bundles the ICU DLLs, so `import PyQt6.QtCore` fails with
-# "DLL load failed ... icuuc.dll" unless ICU is present. We fetch a matched
-# ICU release and drop the DLLs next to Qt6Core.dll so both the venv and the
-# PyInstaller bundle can load them. The imported symbols are unversioned, so a
-# recent ICU satisfies any current PyQt6; the versioned DLLs are kept because
-# icuuc.dll depends on them by their versioned names.
-function Install-QtIcu {
-    $qtBin = Join-Path $root 'venv/Lib/site-packages/PyQt6/Qt6/bin'
-    if (-not (Test-Path $qtBin)) { return }
-    # Already provided (bundled by the wheel or a previous run)?
-    if (Test-Path (Join-Path $qtBin 'icuuc.dll')) { return }
-
-    $qtCore = Join-Path $qtBin 'Qt6Core.dll'
-    if (-not (Test-Path $qtCore)) { return }
-    # Only needed when Qt6Core actually imports icuuc.dll (older PyQt6 built
-    # without ICU does not, and must not be burdened with a download).
-    $probe = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($qtCore))
-    if ($probe -notmatch 'icuuc\.dll') { return }
-
-    Write-Host '[INFO] Fetching ICU runtime for PyQt6 (Qt6Core needs icuuc.dll)...'
-    $icuUrl = 'https://github.com/unicode-org/icu/releases/download/release-78.3/icu4c-78.3-Win64-MSVC2022.zip'
-    $tmp    = Join-Path ([System.IO.Path]::GetTempPath()) 'ffmpeg2discord-icu'
-    $zip    = Join-Path $tmp 'icu.zip'
-    $dir    = Join-Path $tmp 'extract'
-    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-    Invoke-WebRequest -Uri $icuUrl -OutFile $zip -UseBasicParsing
-    Expand-Archive -Path $zip -DestinationPath $dir -Force
-
-    $icuuc = Get-ChildItem -Path $dir -Recurse -Filter 'icuuc*.dll' |
-             Where-Object { $_.Name -match '^icuuc\d+\.dll$' } | Select-Object -First 1
-    if (-not $icuuc) { throw 'Could not locate a versioned icuuc*.dll in the ICU archive.' }
-    $icuVer = $icuuc.BaseName -replace '^icuuc', ''   # e.g. '78'
-    foreach ($name in "icuuc$icuVer.dll", "icuin$icuVer.dll", "icudt$icuVer.dll") {
-        $src = Get-ChildItem -Path $dir -Recurse -Filter $name | Select-Object -First 1
-        if ($src) { Copy-Item $src.FullName (Join-Path $qtBin $name) -Force }
-    }
-    # Qt imports the unversioned name; expose it as a copy of the versioned DLL.
-    Copy-Item (Join-Path $qtBin "icuuc$icuVer.dll") (Join-Path $qtBin 'icuuc.dll') -Force
-    Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
-    Write-Host "[INFO] Installed ICU $icuVer runtime into PyQt6/Qt6/bin."
-}
-
 # Create the virtual environment if it does not exist yet
 if (-not (Test-Path $venvFs)) {
     Write-Host '[INFO] Creating virtual environment...'
@@ -151,9 +105,6 @@ if (-not (Test-Path $venvFs)) {
 Write-Host '[INFO] Installing requirements...'
 Invoke-Python -Executable $venvExe -Arguments @('-m', 'pip', 'install', '--no-cache-dir', '--upgrade', 'pip')
 Invoke-Python -Executable $venvExe -Arguments @('-m', 'pip', 'install', '--no-cache-dir', '-r', 'requirements.txt')
-
-# PyQt6 6.8+ needs the ICU runtime that the wheel omits; provide it if required.
-Install-QtIcu
 
 # Build with PyInstaller (--onedir). The tools/DLLs and the Python/Qt runtime
 # ship as loose files: no per-launch extraction to a temp dir (faster startup) and
