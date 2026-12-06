@@ -195,7 +195,7 @@ def calculateTargetFileSize(fileSize, dataUnit):
 
     # If the user inputs nothing.
     if fileSize == "":
-        fileSize = 10  # Discord Default.
+        fileSize = 20  # Discord Default.
 
     else:
         fileSize = int(fileSize)
