@@ -432,6 +432,7 @@ class encode(QThread):
             if self.running == False:
                 print("Operation was canceled by user")
                 utils.cleanUp(logFile, audioPath, audioExists)
+                return None
 
             ffmpeg2pass(
                 flags=[
@@ -451,6 +452,7 @@ class encode(QThread):
             if self.running == False:
                 print("Operation was canceled by user")
                 utils.cleanUp(logFile, audioPath, audioExists)
+                return None
 
         except Exception as e:  # noqa: BLE001
             print(f"General error: {e}")
