@@ -31,6 +31,10 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
 
         self.encode = encode()
         self.arguments.connect(self.encode.passData)
+        self.encode.updateLabel.connect(self.updateLabel)
+        self.encode.updateLabel_2.connect(self.updateLabel_2)
+        self.encode.updateLabel_6.connect(self.updateLabel_6)
+        self.encode.updateProgressBar.connect(self.updateProgressBar)
 
         QApplication.instance().aboutToQuit.connect(self.cancel)
         QApplication.instance().aboutToQuit.connect(self.saveSettings)
@@ -245,12 +249,6 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
                 "videoFormat": videoFormat,
             }
             self.arguments.emit(args)
-
-            # Connect methods for the encode class to use.
-            self.encode.updateLabel.connect(self.updateLabel)
-            self.encode.updateLabel_2.connect(self.updateLabel_2)
-            self.encode.updateLabel_6.connect(self.updateLabel_6)
-            self.encode.updateProgressBar.connect(self.updateProgressBar)
 
             # Start the run method in the encode class.
             self.encode.start()
