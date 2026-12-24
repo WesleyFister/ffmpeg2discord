@@ -22,7 +22,7 @@ class encode(QThread):
         self.filePathList = args["filePathList"]
         self.mixAudio = args["mixAudio"]
         self.noAudio = args["noAudio"]
-        self.normalizezAudio = args["normalizezAudio"]
+        self.normalizeAudio = args["normalizeAudio"]
         self.startTime = args["startTime"]
         self.endTime = args["endTime"]
         self.targetFileSize = args["targetFileSize"]
@@ -147,11 +147,11 @@ class encode(QThread):
             ):
                 if (
                     fileInfo["audioCodec"] == "opus"
-                    and self.normalizezAudio == False
+                    and self.normalizeAudio == False
                     and (audioCodec == "opus" or audioCodec == None)
                     and (self.mixAudio == False or fileInfo["audioStreams"] == 1)
                     or fileInfo["audioCodec"] == "aac"
-                    and self.normalizezAudio == False
+                    and self.normalizeAudio == False
                     and (audioCodec == "aac" or audioCodec == None)
                     and (self.mixAudio == False or fileInfo["audioStreams"] == 1)
                 ):
@@ -567,7 +567,7 @@ class encode(QThread):
                     ]
                 )
 
-        if self.normalizezAudio == True and (
+        if self.normalizeAudio == True and (
             self.mixAudio == True and fileInfo["audioStreams"] > 1
         ):
             encodeAudioCommand.extend(
@@ -579,7 +579,7 @@ class encode(QThread):
                 ]
             )  # Normalizes the first audio track only?
 
-        elif self.normalizezAudio == True:
+        elif self.normalizeAudio == True:
             encodeAudioCommand.extend(["-filter_complex", "loudnorm"])
 
         elif self.mixAudio == True and fileInfo["audioStreams"] > 1:

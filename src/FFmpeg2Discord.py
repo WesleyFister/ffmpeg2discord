@@ -25,7 +25,7 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
         self.filePathList = ""
         self.mixAudio = False
         self.noAudio = False
-        self.normalizezAudio = False
+        self.normalizeAudio = False
         self.startTime = ""
         self.endTime = ""
 
@@ -131,11 +131,11 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
     # Normalize audio.
     def checkbox_3Toggled(self):
         if self.checkBox_3.isChecked():
-            self.normalizezAudio = True
+            self.normalizeAudio = True
             self.checkBox_2.setChecked(False)
 
         else:
-            self.normalizezAudio = False
+            self.normalizeAudio = False
 
     def cancel(self):
         self.encode.stop()
@@ -204,7 +204,7 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
         # Update internal state based on checkboxes
         self.mixAudio = self.checkBox.isChecked()
         self.noAudio = self.checkBox_2.isChecked()
-        self.normalizezAudio = self.checkBox_3.isChecked()
+        self.normalizeAudio = self.checkBox_3.isChecked()
 
     def saveSettings(self):
         settings = QSettings("ffmpeg2discord", "settings")
@@ -237,7 +237,7 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
                 "filePathList": self.filePathList,
                 "mixAudio": self.mixAudio,
                 "noAudio": self.noAudio,
-                "normalizezAudio": self.normalizezAudio,
+                "normalizeAudio": self.normalizeAudio,
                 "startTime": self.startTime,
                 "endTime": self.endTime,
                 "targetFileSize": targetFileSize,
