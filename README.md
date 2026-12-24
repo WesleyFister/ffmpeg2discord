@@ -1,6 +1,6 @@
 ### FFmpeg2Discord
 
-Frustrated by manually using ffmpeg to compress videos to get around Discord's 10 MiB file size limit, I wrote a simple graphical Python program to automate the process. This program works for both Windows and Linux systems.
+Frustrated by manually using ffmpeg to compress videos to get around Discord's 20 MiB file size limit, I wrote a simple graphical Python program to automate the process. This program works for both Windows and Linux systems.
 <p align="center">
     <img src="assets/screenshot.png" width="50%" height="50%">
 </p>
@@ -13,7 +13,7 @@ This program is very CPU intensive and on my i7 8086k it took about 3 minutes to
 
 - 100% offline, opensource and private
 - Ability to compress videos, images and audio
-- Set desired file size in MiB or MB (Default 10 MiB)
+- Set desired file size in MiB or MB (Default 20 MiB)
 - Pick your output format: MP4 (H.264), WEBM (VP9) or WEBM (AV1) for video, WEBM or OGG for audio, WEBP or JPG for images
 - Trim videos and audio
 - Remove audio
