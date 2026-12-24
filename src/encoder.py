@@ -269,7 +269,8 @@ class encode(QThread):
             ffmpegCommand.extend(
                 ["-i", str(audioPath), "-map", "1:a:0", "-c:a", "copy"]
             )
-            ffmpegCommand.extend(codec_flags)
+
+        ffmpegCommand.extend(codec_flags)
 
         videoBitrate = self.calculateBitrate(
             fileInfo,
