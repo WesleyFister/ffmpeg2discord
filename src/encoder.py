@@ -894,7 +894,7 @@ class encode(QThread):
                 videoProgress += 1
                 self.updateLabel.emit(str(videoProgress) + "/" + str(numOfVideos))
                 self.updateLabel_2.emit(displayFilePathList)
-                self.updateLabel_6.emit("displayFilePathList")
+                self.updateLabel_6.emit("Preparing...")
                 self.updateProgressBar.emit(0.00)
 
                 progressPercent = 2
