@@ -48,14 +48,14 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
         self.lineEdit.setValidator(
             QRegularExpressionValidator(
                 QRegularExpression(
-                    "^(?:([0-5]?[0-9]):)?(?:([0-5]?[0-9]):)?([0-5]?[0-9])\\.([0-9]{1,2})$"
+                    "^(?:([0-5]?[0-9]):)?(?:([0-5]?[0-9]):)?([0-5]?[0-9])(?:\\.([0-9]{1,2}))?$"
                 )
             )
-        )  ## Only allow time in HH:MM:SS.ms.
+        )  # Allow whole seconds and fractional seconds with up to two digits.
         self.lineEdit_2.setValidator(
             QRegularExpressionValidator(
                 QRegularExpression(
-                    "^(?:([0-5]?[0-9]):)?(?:([0-5]?[0-9]):)?([0-5]?[0-9])\\.([0-9]{1,2})$"
+                    "^(?:([0-5]?[0-9]):)?(?:([0-5]?[0-9]):)?([0-5]?[0-9])(?:\\.([0-9]{1,2}))?$"
                 )
             )
         )

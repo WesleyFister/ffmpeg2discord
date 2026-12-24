@@ -26,7 +26,7 @@ def convertTimeToSeconds(timeStr):
     while len(timeStr) < 3:
         timeStr.insert(0, 0)
 
-    totalSeconds = int(timeStr[0]) * 3600 + int(timeStr[1]) * 60 + int(timeStr[2])
+    totalSeconds = int(timeStr[0]) * 3600 + int(timeStr[1]) * 60 + float(timeStr[2])
 
     return totalSeconds
 
