@@ -25,12 +25,16 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
         self.filePathList = ""
         self.mixAudio = False
         self.noAudio = False
-        self.normalizezAudio = False
+        self.normalizeAudio = False
         self.startTime = ""
         self.endTime = ""
 
         self.encode = encode()
         self.arguments.connect(self.encode.passData)
+        self.encode.updateLabel.connect(self.updateLabel)
+        self.encode.updateLabel_2.connect(self.updateLabel_2)
+        self.encode.updateLabel_6.connect(self.updateLabel_6)
+        self.encode.updateProgressBar.connect(self.updateProgressBar)
 
         QApplication.instance().aboutToQuit.connect(self.cancel)
         QApplication.instance().aboutToQuit.connect(self.saveSettings)
@@ -44,14 +48,14 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
         self.lineEdit.setValidator(
             QRegularExpressionValidator(
                 QRegularExpression(
-                    "^(?:([0-5]?[0-9]):)?(?:([0-5]?[0-9]):)?([0-5]?[0-9])\\.([0-9]{1,2})$"
+                    "^(?:([0-5]?[0-9]):)?(?:([0-5]?[0-9]):)?([0-5]?[0-9])(?:\\.([0-9]{1,2}))?$"
                 )
             )
-        )  ## Only allow time in HH:MM:SS.ms.
+        )  # Allow whole seconds and fractional seconds with up to two digits.
         self.lineEdit_2.setValidator(
             QRegularExpressionValidator(
                 QRegularExpression(
-                    "^(?:([0-5]?[0-9]):)?(?:([0-5]?[0-9]):)?([0-5]?[0-9])\\.([0-9]{1,2})$"
+                    "^(?:([0-5]?[0-9]):)?(?:([0-5]?[0-9]):)?([0-5]?[0-9])(?:\\.([0-9]{1,2}))?$"
                 )
             )
         )
@@ -127,11 +131,11 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
     # Normalize audio.
     def checkbox_3Toggled(self):
         if self.checkBox_3.isChecked():
-            self.normalizezAudio = True
+            self.normalizeAudio = True
             self.checkBox_2.setChecked(False)
 
         else:
-            self.normalizezAudio = False
+            self.normalizeAudio = False
 
     def cancel(self):
         self.encode.stop()
@@ -200,7 +204,7 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
         # Update internal state based on checkboxes
         self.mixAudio = self.checkBox.isChecked()
         self.noAudio = self.checkBox_2.isChecked()
-        self.normalizezAudio = self.checkBox_3.isChecked()
+        self.normalizeAudio = self.checkBox_3.isChecked()
 
     def saveSettings(self):
         settings = QSettings("ffmpeg2discord", "settings")
@@ -233,7 +237,7 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
                 "filePathList": self.filePathList,
                 "mixAudio": self.mixAudio,
                 "noAudio": self.noAudio,
-                "normalizezAudio": self.normalizezAudio,
+                "normalizeAudio": self.normalizeAudio,
                 "startTime": self.startTime,
                 "endTime": self.endTime,
                 "targetFileSize": targetFileSize,
@@ -245,12 +249,6 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
                 "videoFormat": videoFormat,
             }
             self.arguments.emit(args)
-
-            # Connect methods for the encode class to use.
-            self.encode.updateLabel.connect(self.updateLabel)
-            self.encode.updateLabel_2.connect(self.updateLabel_2)
-            self.encode.updateLabel_6.connect(self.updateLabel_6)
-            self.encode.updateProgressBar.connect(self.updateProgressBar)
 
             # Start the run method in the encode class.
             self.encode.start()

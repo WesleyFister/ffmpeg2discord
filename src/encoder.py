@@ -22,7 +22,7 @@ class encode(QThread):
         self.filePathList = args["filePathList"]
         self.mixAudio = args["mixAudio"]
         self.noAudio = args["noAudio"]
-        self.normalizezAudio = args["normalizezAudio"]
+        self.normalizeAudio = args["normalizeAudio"]
         self.startTime = args["startTime"]
         self.endTime = args["endTime"]
         self.targetFileSize = args["targetFileSize"]
@@ -147,11 +147,11 @@ class encode(QThread):
             ):
                 if (
                     fileInfo["audioCodec"] == "opus"
-                    and self.normalizezAudio == False
+                    and self.normalizeAudio == False
                     and (audioCodec == "opus" or audioCodec == None)
                     and (self.mixAudio == False or fileInfo["audioStreams"] == 1)
                     or fileInfo["audioCodec"] == "aac"
-                    and self.normalizezAudio == False
+                    and self.normalizeAudio == False
                     and (audioCodec == "aac" or audioCodec == None)
                     and (self.mixAudio == False or fileInfo["audioStreams"] == 1)
                 ):
@@ -269,7 +269,8 @@ class encode(QThread):
             ffmpegCommand.extend(
                 ["-i", str(audioPath), "-map", "1:a:0", "-c:a", "copy"]
             )
-            ffmpegCommand.extend(codec_flags)
+
+        ffmpegCommand.extend(codec_flags)
 
         videoBitrate = self.calculateBitrate(
             fileInfo,
@@ -431,6 +432,7 @@ class encode(QThread):
             if self.running == False:
                 print("Operation was canceled by user")
                 utils.cleanUp(logFile, audioPath, audioExists)
+                return None
 
             ffmpeg2pass(
                 flags=[
@@ -450,6 +452,7 @@ class encode(QThread):
             if self.running == False:
                 print("Operation was canceled by user")
                 utils.cleanUp(logFile, audioPath, audioExists)
+                return None
 
         except Exception as e:  # noqa: BLE001
             print(f"General error: {e}")
@@ -462,10 +465,8 @@ class encode(QThread):
     def encodeAudio(
         self, file, fileInfo, container=None, audioCodec=None, audioOnly=True, mult=1.0
     ):
-        trimFlags, fileInfo["audioDuration"] = self.calculateDuration(
-            fileInfo["audioDuration"]
-        )
-        if fileInfo["audioDuration"] <= 0:
+        trimFlags, audioDuration = self.calculateDuration(fileInfo["audioDuration"])
+        if audioDuration <= 0:
             return "negativeDurationError"
 
         encodeAudioCommand = [self.ffmpeg]
@@ -514,14 +515,13 @@ class encode(QThread):
             audioBitrate = self.calculateBitrate(
                 fileInfo,
                 container,
-                fileInfo["audioDuration"],
+                audioDuration,
                 audioCodec,
                 audioOnly=True,
                 videoOnly=False,
                 audioPath=None,
             )
             print(audioBitrate)
-            audioBitrate = int(int(audioBitrate) * mult)
 
         else:
             outputFile = (
@@ -534,12 +534,15 @@ class encode(QThread):
             audioBitrate = self.calculateBitrate(
                 fileInfo,
                 container,
-                fileInfo["audioDuration"],
+                audioDuration,
                 audioCodec,
                 audioOnly=False,
                 videoOnly=False,
                 audioPath=None,
             )
+
+        if audioBitrate != "copy":
+            audioBitrate = int(int(audioBitrate) * mult)
 
         if audioBitrate == "copy":
             encodeAudioCommand.extend(["-c:a", str(audioBitrate)])
@@ -564,7 +567,7 @@ class encode(QThread):
                     ]
                 )
 
-        if self.normalizezAudio == True and (
+        if self.normalizeAudio == True and (
             self.mixAudio == True and fileInfo["audioStreams"] > 1
         ):
             encodeAudioCommand.extend(
@@ -576,7 +579,7 @@ class encode(QThread):
                 ]
             )  # Normalizes the first audio track only?
 
-        elif self.normalizezAudio == True:
+        elif self.normalizeAudio == True:
             encodeAudioCommand.extend(["-filter_complex", "loudnorm"])
 
         elif self.mixAudio == True and fileInfo["audioStreams"] > 1:
@@ -601,7 +604,7 @@ class encode(QThread):
             self.updateLabel_6.emit("Compressing audio...")
             ff = FfmpegProgress(encodeAudioCommand)
             for progress in ff.run_command_with_progress(
-                utils.createNoWindow(), duration_override=fileInfo["audioDuration"]
+                utils.createNoWindow(), duration_override=audioDuration
             ):
                 if self.running == False:
                     ff.quit()
@@ -616,13 +619,16 @@ class encode(QThread):
             return "error"
 
         # Upon failure, attempts to re-encode audio with a lower bitrate due to the fact that targeting a specific file size for audio is highly inaccurate.
-        if (os.path.getsize(outputFile) * 8) > self.targetFileSize:
-            if audioBitrate < 10000:
+        if (
+            os.path.getsize(outputFile) * 8
+        ) > self.targetFileSize and audioBitrate != "copy":
+            if int(audioBitrate) < 10000:
                 return "bitrateLowError"
 
-            else:
-                mult -= 0.05
-                self.encodeAudio(file, fileInfo, container, audioCodec, audioOnly, mult)
+            mult -= 0.05
+            return self.encodeAudio(
+                file, fileInfo, container, audioCodec, audioOnly, mult
+            )
 
         return outputFile
 
@@ -888,7 +894,7 @@ class encode(QThread):
                 videoProgress += 1
                 self.updateLabel.emit(str(videoProgress) + "/" + str(numOfVideos))
                 self.updateLabel_2.emit(displayFilePathList)
-                self.updateLabel_6.emit("displayFilePathList")
+                self.updateLabel_6.emit("Preparing...")
                 self.updateProgressBar.emit(0.00)
 
                 progressPercent = 2
