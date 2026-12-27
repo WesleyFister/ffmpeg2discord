@@ -195,7 +195,7 @@ class ffmpeg2discord(Ui_MainWindow, QObject):
         self.checkBox_3.setChecked(settings.value("normalizeAudio", False, type=bool))
         self.lineEdit.setText(settings.value("startTime", "", type=str))
         self.lineEdit_2.setText(settings.value("endTime", "", type=str))
-        self.lineEdit_3.setText(settings.value("fileSize", "", type=str))
+        self.lineEdit_3.setText(settings.value("fileSize", "20", type=str) or "20")
         self.comboBox.setCurrentText(settings.value("dataUnit", "", type=str))
         self.comboBox_2.setCurrentText(settings.value("imageFormat", "", type=str))
         self.comboBox_3.setCurrentText(settings.value("audioFormat", "", type=str))
